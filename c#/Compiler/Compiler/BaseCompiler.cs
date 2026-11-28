@@ -177,7 +177,6 @@ namespace Compiler
             if (sw == null) throw new ArgumentNullException(nameof(sw));
             if (allowed == null) return;
 
-            // Build a simple in-memory list of (depth, text) for easy indexed/recursive processing
             var list = new List<(int depth, string text)>();
 
             foreach (var item in allowed)
@@ -190,7 +189,6 @@ namespace Compiler
 
                 if (depthSelector == null || textSelector == null)
                 {
-                    // Try reflection fallback for common property names
                     var t = item?.GetType();
                     if (t != null)
                     {
@@ -214,62 +212,116 @@ namespace Compiler
                     }
                 }
 
-                // As a last resort use ToString
                 if (string.IsNullOrEmpty(text) && item != null) text = item.ToString() ?? string.Empty;
 
-                // Sanitize text now so internal processing (Normalize, regex, comparisons)
-                // does not get confused by invisible/formatting characters.
                 text = SanitizeForOutput(text).TrimEnd();
-
                 list.Add((depth, text));
             }
 
-            // Normalize whitespace for comparisons
             static string Normalize(string s) => System.Text.RegularExpressions.Regex.Replace(s.Trim(), "\\s+", " ").ToLowerInvariant();
 
-            // Track open blocks: stack of (depth, blockOpenedAtIndex)
-            // When we see "= {" we push the depth, when we see same or lower depth, we pop and close
             var openBlocks = new Stack<int>();
 
-            // Recursive processor: process items from index 'start' until 'end' or until a line with depth <= parentDepth
             int ProcessRange(int start, int end, int parentDepth)
             {
                 int i = start;
+                string startStack = string.Join(",", openBlocks.Reverse());
+                try
+                {
+                    Compiler.Logging.Logger.LogComponent("COMPILER-DEBUG-RANGE",
+                        $"[RANGE-START] ProcessRange: start={start}, end={end}, parentDepth={parentDepth}, stackCount={openBlocks.Count}, stack={startStack}");
+                }
+                catch { }
+
                 while (i < end)
                 {
                     var (depth, text) = list[i];
                     if (depth <= parentDepth) break;
 
                     var lower = Normalize(text);
+                    string preview = text.Substring(0, Math.Min(35, text.Length));
+                    string loopStack = string.Join(",", openBlocks.Reverse());
 
-                    // Close any open blocks that are at the same or deeper depth
+                    try
+                    {
+                        Compiler.Logging.Logger.LogComponent("COMPILER-DEBUG-LOOP",
+                            $"[LOOP-{i}] depth={depth} vs parentDepth={parentDepth}, text='{preview}...', stack={loopStack}");
+                    }
+                    catch { }
+
+                    // Close open blocks whose opening depth is at or below the current line's depth
                     while (openBlocks.Count > 0 && openBlocks.Peek() >= depth)
                     {
                         int blockDepth = openBlocks.Pop();
                         sw.WriteLine(Ident(blockDepth) + "}");
+                        string afterCloseStack = openBlocks.Count > 0 ? string.Join(",", openBlocks.Reverse()) : "<empty>";
+
+                        try
+                        {
+                            Compiler.Logging.Logger.LogComponent("COMPILER-DEBUG-AUTO-CLOSE",
+                                $"[AUTO-CLOSE] i={i}: Popped depth {blockDepth} for current depth={depth}. Stack after: {afterCloseStack}");
+                        }
+                        catch { }
                     }
 
-                    // If the line already has an opening brace, just write as-is
+                    // If an explicit closing brace line arrives, handle it once without duplicating
+                    if (text.Trim() == "}")
+                    {
+                        if (openBlocks.Count == 0)
+                        {
+                            try
+                            {
+                                Compiler.Logging.Logger.LogComponent("COMPILER-WARNING",
+                                    $"[WARNING] i={i}: Explicit '}}' at depth {depth} with empty openBlocks stack.");
+                            }
+                            catch { }
+                        }
+                        else if (openBlocks.Peek() == depth)
+                        {
+                            int closedDepth = openBlocks.Pop();
+                            try
+                            {
+                                Compiler.Logging.Logger.LogComponent("COMPILER-WARNING",
+                                    $"[WARNING] i={i}: Explicit '}}' at depth {depth} matched and popped open block {closedDepth}.");
+                            }
+                            catch { }
+                        }
+
+                        sw.WriteLine(Ident(depth) + "}");
+                        i++;
+                        continue;
+                    }
+
                     if (text.Contains("= {"))
                     {
-                        sw.WriteLine(Ident(depth) + text);
-                        // Only track this as an open block if the closing brace is not on the same line
-                        // (i.e., check if this is an inline complete block like "x = { y = 1 }")
                         int openBraces = text.Count(ch => ch == '{');
                         int closeBraces = text.Count(ch => ch == '}');
+                        string openPreview = text.Substring(0, Math.Min(30, text.Length));
+
+                        try
+                        {
+                            Compiler.Logging.Logger.LogComponent("COMPILER-DEBUG-OPEN",
+                                $"[OPEN] i={i}: depth={depth}, '{openPreview}...', opens={openBraces}, closes={closeBraces}");
+                        }
+                        catch { }
+
+                        sw.WriteLine(Ident(depth) + text);
                         if (openBraces > closeBraces)
                         {
                             openBlocks.Push(depth);
+                            string pushedStack = string.Join(",", openBlocks.Reverse());
+
+                            try
+                            {
+                                Compiler.Logging.Logger.LogComponent("COMPILER-DEBUG-PUSH",
+                                    $"[PUSH] i={i}: Pushed depth {depth}. Stack: {pushedStack}");
+                            }
+                            catch { }
                         }
-                        i++; continue;
+                        i++;
+                        continue;
                     }
 
-                    // Simple boolean operator blocks. Accept forms where the keyword may
-                    // appear alone ("not") or followed by inline content ("not has_flag = yes").
-                    // If inline content exists, render it as an immediate child inside the
-                    // operator block so the output becomes: not = { has_flag = yes }
-                    // Detect boolean operator lines robustly using regex so we capture
-                    // the operator and any inline remainder regardless of spacing or case.
                     var opMatch = System.Text.RegularExpressions.Regex.Match(text, "^(\\s*)(and|or|not)\\b(.*)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                     if (opMatch.Success)
                     {
@@ -284,28 +336,25 @@ namespace Compiler
                             sw.WriteLine(Ident(depth + 1) + remainder);
                         }
 
-                        // Process any following child lines at the deeper level
                         i = ProcessRange(i + 1, end, depth);
                         sw.WriteLine(Ident(depth) + "}");
                         continue;
                     }
 
-                    // Handle if / else if / else
                     if (lower == "if" || lower == "else if" || lower == "else")
                     {
                         string name = lower == "if" ? "if" : (lower == "else" ? "else" : "else_if");
                         sw.WriteLine(Ident(depth) + name + " = {");
                         openBlocks.Push(depth);
 
-                        // Collect condition lines for 'if' and 'else if' (everything after this with depth > current depth until a 'then' or a line with depth <= current)
-                        // Do NOT collect condition lines for a plain 'else' - else never has a limit block.
                         int j = i + 1;
                         var condLines = new List<(int depth, string text)>();
                         if (lower != "else")
                         {
                             while (j < end && list[j].depth > depth && Normalize(list[j].text) != "then")
                             {
-                                condLines.Add(list[j]); j++;
+                                condLines.Add(list[j]);
+                                j++;
                             }
                         }
 
@@ -313,11 +362,6 @@ namespace Compiler
                         {
                             int limitIndent = condLines.Min(x => x.depth);
 
-                            // To ensure the condition lines receive the same conversions as
-                            // regular body content (e.g., converting 'not' into a block),
-                            // temporarily bump their depth by one and run them through
-                            // ProcessRange. This writes the content one level deeper so it
-                            // sits inside the emitted 'limit = { ... }' block.
                             for (int k = i + 1; k < j; k++)
                             {
                                 var t = list[k];
@@ -325,12 +369,9 @@ namespace Compiler
                             }
 
                             sw.WriteLine(Ident(limitIndent) + "limit = {");
-                            // Process the adjusted range; parentDepth is limitIndent so
-                            // ProcessRange will treat lines with depth > limitIndent as children.
                             ProcessRange(i + 1, j, limitIndent);
                             sw.WriteLine(Ident(limitIndent) + "}");
 
-                            // Restore original depths
                             for (int k = i + 1; k < j; k++)
                             {
                                 var t = list[k];
@@ -338,23 +379,14 @@ namespace Compiler
                             }
                         }
 
-                        // Skip a terminating 'then' token if present
                         if (j < end && list[j].depth > depth && Normalize(list[j].text) == "then") j++;
 
-                        // Process the body of the if/else (all following items with depth > current depth)
-                        // For 'if' and 'else if' the body effects should be one indentation level less
-                        // than the temporary limit block handling produced. To avoid treating the
-                        // following 'else' (which has the same depth as the 'if') as a child we
-                        // compute the body range first and temporarily decrement the depths of
-                        // those body lines before processing. This preserves correct scoping
-                        // while producing the desired indentation.
                         if (lower == "if" || lower == "else if")
                         {
                             int bodyStart = j;
                             int bodyEnd = j;
                             while (bodyEnd < end && list[bodyEnd].depth > depth) bodyEnd++;
 
-                            // Temporarily decrease depths for proper output indentation
                             for (int k = bodyStart; k < bodyEnd; k++)
                             {
                                 var t = list[k];
@@ -363,7 +395,6 @@ namespace Compiler
 
                             j = ProcessRange(bodyStart, bodyEnd, depth - 1);
 
-                            // Restore original depths
                             for (int k = bodyStart; k < bodyEnd; k++)
                             {
                                 var t = list[k];
@@ -372,9 +403,6 @@ namespace Compiler
                         }
                         else
                         {
-                            // For plain 'else', process the body similar to if/else_if
-                            // but without depth adjustment since else body items are already
-                            // at the correct relative depth (they follow depth > current)
                             j = ProcessRange(j, end, depth);
                         }
 
@@ -382,22 +410,55 @@ namespace Compiler
                         continue;
                     }
 
-                    // Default: write the original line
+                    string outStack = string.Join(",", openBlocks.Reverse());
+                    try
+                    {
+                        Compiler.Logging.Logger.LogComponent("COMPILER-DEBUG-OUTPUT",
+                            $"[OUTPUT] i={i}: depth={depth}, text='{preview}...', stack={outStack}");
+                    }
+                    catch { }
+
                     sw.WriteLine(Ident(depth) + text);
                     i++;
                 }
 
-                // Close any remaining open blocks at this level
+                string flushStack = string.Join(",", openBlocks.Reverse());
+                int topOfStack = openBlocks.Count > 0 ? openBlocks.Peek() : -1;
+
+                try
+                {
+                    Compiler.Logging.Logger.LogComponent("COMPILER-DEBUG-FLUSH",
+                        $"[FLUSH-START] i={i}, stack: {flushStack}, topOfStack={topOfStack} > {parentDepth}?");
+                }
+                catch { }
+
                 while (openBlocks.Count > 0 && openBlocks.Peek() > parentDepth)
                 {
                     int blockDepth = openBlocks.Pop();
                     sw.WriteLine(Ident(blockDepth) + "}");
+                    string remainingStack = openBlocks.Count > 0 ? string.Join(",", openBlocks.Reverse()) : "<empty>";
+
+                    try
+                    {
+                        Compiler.Logging.Logger.LogComponent("COMPILER-WARNING",
+                            $"[WARNING] Range [{start}..{end}) exited with unclosed block at depth {blockDepth} (parentDepth={parentDepth}). Auto-closing.");
+                        Compiler.Logging.Logger.LogComponent("COMPILER-DEBUG-FLUSH-CLOSE",
+                            $"[FLUSH-CLOSE] Closing depth {blockDepth}, stack now: {remainingStack}");
+                    }
+                    catch { }
                 }
+
+                string finalStack = openBlocks.Count > 0 ? string.Join(",", openBlocks.Reverse()) : "<empty>";
+                try
+                {
+                    Compiler.Logging.Logger.LogComponent("COMPILER-DEBUG-RANGE",
+                        $"[RANGE-END] i={i}, finalStack: {finalStack}");
+                }
+                catch { }
 
                 return i;
             }
 
-            // Start processing top-level (use parentDepth = -1 so depth 0 items are considered children)
             ProcessRange(0, list.Count, -1);
         }
 

@@ -2,6 +2,13 @@
 
 All notable changes to the Marshal IDE and DSL will be documented in this file.
 
+## [v1.5.2] – ? - Stability and Bug Fixes
+### Bug Fixes & Stability
+- **Closing Brace Injection & Emission Fixes (`BaseValidator.ValidateFile`, `BaseCompiler.WriteAllowedWithConversions`)**:
+  - Remove synthetic closing brace (`}`) line injection from `BaseValidator.ValidateFile` preprocessing so closing brace emission is owned by the compiler rather than colliding with validator preprocessing.
+  - Handle explicit `}` lines once in `BaseCompiler.WriteAllowedWithConversions` (`ProcessRange`) and keep `openBlocks.Peek() >= depth` auto-closing before writing sibling lines at the same depth so blocks close before subsequent sibling statements (`reset_on_civilwar = no`) without duplicating closing braces.
+  - Add warning logs (`COMPILER-WARNING`) for unmatched or unexpected closing brace states and unclosed blocks when exiting a range.
+
 ## [v1.5.1] – 2026-11-24 - Stability and Bug Fixes
 ### Code Cleanup & Architecture
     - **Main Process De-bloating (`main.js`)**: 

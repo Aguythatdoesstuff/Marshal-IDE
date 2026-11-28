@@ -87,9 +87,12 @@ namespace Compiler.focus
                         sbFocus.AppendLine($"{indent2}}}");
                     }
                     sbFocus.Append(RenderAllowed(focus.rawLines, rl => rl.depth, rl => rl.trimmedLine));
-                    sbFocus.AppendLine($"{indent2}completion_reward = {{");
-                    sbFocus.Append(RenderAllowed(focus.onComplete, rl => rl.depth, rl => rl.trimmedLine));
-                    sbFocus.AppendLine($"{indent2}}}");
+                    if (focus.onComplete != null && focus.onComplete.Count > 0)
+                    {
+                        sbFocus.AppendLine($"{indent2}completion_reward = {{");
+                        sbFocus.Append(RenderAllowed(focus.onComplete, rl => rl.depth, rl => rl.trimmedLine));
+                        sbFocus.AppendLine($"{indent2}}}");
+                    }
                     sbFocus.AppendLine($"{indent1}}}");
                 }
                 sbFocus.AppendLine("}");

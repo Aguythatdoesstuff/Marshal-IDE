@@ -79,6 +79,7 @@ namespace Compiler
         {
             return _lastParserUsed;
         }
+
         public void ValidateFile(string filePath, string fileName)
         {
             if (!File.Exists(filePath))
@@ -146,28 +147,33 @@ namespace Compiler
                             }
                             int netOpens = lineOpens - lineCloses;
 
-                            // 2. Before adding the line, close any literal tracking blocks whose indentation depth we have passed or met
+                            // 2. Pop any tracked open block depths whose indentation we have returned to or passed
                             while (openBlockDepths.Count > 0 && depth <= openBlockDepths.Peek())
                             {
+                                string stackBefore = string.Empty;
                                 try
                                 {
-                                    var stackBefore = string.Join(",", openBlockDepths.Reverse());
-                                    Compiler.Logging.Logger.LogComponent("DEBUG-DEPTH", $"[DEBUG-DEPTH] Preprocess: Line {lineNumber}: depth {depth} <= openBlockDepths.Peek() ({openBlockDepths.Peek()}). Stack before pop: {stackBefore}");
+                                    stackBefore = string.Join(",", openBlockDepths.Reverse());
                                 }
                                 catch { }
 
                                 int closedDepth = openBlockDepths.Pop();
-                                preprocessed.Add(new PreprocessedLine("}", closedDepth, lineNumber, fileName));
+
+                                string stackAfter = "<empty>";
+                                try
+                                {
+                                    stackAfter = openBlockDepths.Count > 0 ? string.Join(",", openBlockDepths.Reverse()) : "<empty>";
+                                }
+                                catch { }
 
                                 try
                                 {
-                                    var stackAfter = openBlockDepths.Count > 0 ? string.Join(",", openBlockDepths.Reverse()) : "<empty>";
-                                    Compiler.Logging.Logger.LogComponent("DEBUG-DEPTH", $"[DEBUG-DEPTH] Preprocess: Line {lineNumber}: Popped depth {closedDepth}. Stack after pop: {stackAfter}");
+                                    Compiler.Logging.Logger.LogComponent("DEBUG-DEPTH", $"[DEBUG-DEPTH] Preprocess: Line {lineNumber}: depth {depth} <= closedDepth ({closedDepth}). Stack before: {stackBefore}, after: {stackAfter}");
                                 }
                                 catch { }
                             }
 
-                            // 3. Add the actual current line to the stream
+                            // 3. Add the actual current line to the stream without synthesizing closing braces
                             try
                             {
                                 Compiler.Logging.Logger.LogComponent("DEBUG-DEPTH", $"[DEBUG-DEPTH] Preprocess: Adding preprocessed line {lineNumber}: Depth={depth}, Text='{trimmed}'");
@@ -187,7 +193,7 @@ namespace Compiler
                             }
                         }
 
-                        // 5. Flush any remaining open blocks left over at the absolute end of the file
+                        // 5. Clear any remaining open block depths at end-of-file without emitting synthetic '}' lines
                         while (openBlockDepths.Count > 0)
                         {
                             int closedDepth = openBlockDepths.Pop();
@@ -196,7 +202,6 @@ namespace Compiler
                                 Compiler.Logging.Logger.LogComponent("DEBUG-DEPTH", $"[DEBUG-DEPTH] Preprocess: End-of-file flush: Popped depth {closedDepth}");
                             }
                             catch { }
-                            preprocessed.Add(new PreprocessedLine("}", closedDepth, FileLines.Count, fileName));
                         }
 
                         try
@@ -234,10 +239,10 @@ namespace Compiler
                             // No parser provided; safe to ignore handoff
                         }
                     }
-                        catch (Exception ex)
-                        {
-                            Compiler.Logging.Logger.LogComponent("Parser", $"[ERROR] Parser failed for file: {filePath}. Exception: {ex.Message}");
-                        }
+                    catch (Exception ex)
+                    {
+                        Compiler.Logging.Logger.LogComponent("Parser", $"[ERROR] Parser failed for file: {filePath}. Exception: {ex.Message}");
+                    }
                 }
                 else
                 {
@@ -252,6 +257,7 @@ namespace Compiler
 
             Compiler.Logging.Logger.LogComponent(ComponentName, $"[{ComponentName}] Validation completed for {fileName}");
         }
+
         // Helper method to count spaces at the start of the line
         private int GetLeadingSpaceCount(string line)
         {
