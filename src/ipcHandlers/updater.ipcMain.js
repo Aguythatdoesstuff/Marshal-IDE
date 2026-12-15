@@ -2,65 +2,64 @@ import { app,dialog, BrowserWindow } from 'electron';
 import path from 'path';
 import fs from 'fs-extra';
 import pkg from 'electron-updater';
+import open from 'open';
 const { autoUpdater } = pkg;
 
-export function setupAutoUpdater(ipcMain, context) {
-    const { getLogger } = context;
-    const appLogger = getLogger();
-    if (typeof appLogger !== 'undefined') {
-        autoUpdater.logger = appLogger;
+export function setupAutoUpdater(ipcMain, state) {
+    if (typeof state.appLogger !== 'undefined') {
+        autoUpdater.logger = state.appLogger;
     }
 
     autoUpdater.autoDownload = true; 
     autoUpdater.autoInstallOnAppQuit = true;
 
     autoUpdater.on('update-available', async (info) => {
-        appLogger?.info(`Update found: v${info.version}. Starting silent download...`);
+        state.appLogger?.info(`Update found: v${info.version}. Starting silent download...`);
     });
 
     autoUpdater.on('download-progress', (progressObj) => {
-        appLogger?.info(`Download progress: ${Math.round(progressObj.percent)}%`);
+        state.appLogger?.info(`Download progress: ${Math.round(progressObj.percent)}%`);
     });
 
     autoUpdater.on('update-downloaded', (info) => {
-        appLogger?.info(`Update v${info.version} downloaded silently.`);
+        state.appLogger?.info(`Update v${info.version} downloaded silently.`);
         
-        if (pendingUpdateInfo?.forced) {
-            appLogger?.warn("Forcing installation of critical update...");
+        if (state.pendingUpdateInfo?.forced) {
+            state.appLogger?.warn("Forcing installation of critical update...");
             autoUpdater.quitAndInstall(false, true); 
         } else {
-            appLogger?.info("Standard update ready. Presenting user interactive install choices.");
+            state.appLogger?.info("Standard update ready. Presenting user interactive install choices.");
             // Notify frontend that the download is finished and ready to install
-            mainWindow?.webContents.send('update-ready-interactive', { version: info.version });
+            state.mainWindow?.webContents.send('update-ready-interactive', { version: info.version });
         }
     });
 
     autoUpdater.on('error', (err) => {
-        appLogger?.error(`Updater Error: ${err.message}`);
-        handleUpdaterError(err);
+        state.appLogger?.error(`Updater Error: ${err.message}`);
+        handleUpdaterError(err, state);
     });
 
     autoUpdater.checkForUpdates().catch(err => {
-        appLogger?.error(`Update Check Failed: ${err.message}`);
-        handleUpdaterError(err);
+        state.appLogger?.error(`Update Check Failed: ${err.message}`);
+        handleUpdaterError(err, state);
     });
 
     // Keep IPC handlers for manual overrides if needed
     ipcMain.on('start-update-download', () => {
         autoUpdater.downloadUpdate().catch(err => {
-            appLogger?.error(`Manual download trigger failed: ${err.message}`);
-            handleUpdaterError(err);
+            state.appLogger?.error(`Manual download trigger failed: ${err.message}`);
+            handleUpdaterError(err, state);
         });
     });
 
     // Execute instant install request from user interface click choice
     ipcMain.handle('execute-immediate-install', () => {
-        appLogger?.info("User requested immediate update execution. Restarting application...");
+        state.appLogger?.info("User requested immediate update execution. Restarting application...");
         autoUpdater.quitAndInstall(false, true);
     });
 }
 
-function handleUpdaterError(err) {
+function handleUpdaterError(err, state) {
     const errMsg = err.message || '';
     const errCode = err.code || '';
 
@@ -76,11 +75,11 @@ function handleUpdaterError(err) {
         errMsg.toLowerCase().includes('network');
 
     if (isNetworkIssue) {
-        appLogger?.info(`Auto-update skipped due to network connectivity issue: ${errMsg}`);
+        state.appLogger?.info(`Auto-update skipped due to network connectivity issue: ${errMsg}`);
         return;
     }
 
-    appLogger?.error(`Critical updater bug encountered: ${errMsg}`);
+    state.appLogger?.error(`Critical updater bug encountered: ${errMsg}`);
     
     dialog.showMessageBox(BrowserWindow.getFocusedWindow(), {
         type: 'error',

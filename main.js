@@ -60,9 +60,7 @@ if (!gotTheLock) {
 	    await initializeDirectories(state);
 
 		if (app.isPackaged) { 
-			setupAutoUpdater(ipcMain, {
-				getLogger: () => state.appLogger
-			});
+			setupAutoUpdater(ipcMain, state);
 		} else {
 			state.appLogger?.info(`Skipping setupAutoUpdater, Running in DEV.`, { source: 'Main-Init' })
 		}

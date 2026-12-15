@@ -24,6 +24,27 @@ This document outlines the planned trajectory for Marshal IDE. Note: Features ma
 - **Contextual Modal Loading Screens**: Add modal loading overlays across active workflows (such as warming up a workspace on open or recompiling the full project) so you do not have to guess whether it is safe to click something while watching terminal logs, blocking conflicting controls to prevent accidental crashes or broken state without taking over the entire screen.
 - **Unified Loading Screen Styling**: Reuse the main IDE loading screen component with context-specific status text across workflows, and standardize the image importer loading screen to match the main IDE loading screen instead of using a separate importing-images modal.
 
+## [1.7.0] - Self-Diagnostics & Application Stability
+
+### Self-Diagnosis System
+- **User-Facing Self-Diagnosis**: Add a dedicated **Self Diagnose** feature to the application settings, allowing users to run automated checks when encountering issues with Marshal IDE.
+- **Application Integrity Checks**:
+  - Verify that required application resources and configuration files are present and accessible.
+  - Check that bundled subprocess binaries exist, have the correct permissions, and can be launched successfully.
+  - Validate subprocess communication, startup behaviour, exit codes, and basic functionality.
+  - Check IPC communication and essential workspace operations.
+  - Test critical image processing functionality and other core application workflows.
+- **Automated Functional Checks**: Run isolated tests using temporary workspaces and test fixtures to verify that important application features work as expected, without modifying or interfering with the user's actual projects.
+- **Diagnostic Reports**: Generate a readable report summarizing passed checks, detected problems, and potentially useful information for troubleshooting. Allow users to export the report and relevant logs when requesting support.
+
+### Testing Infrastructure & Stability
+- **Vitest Integration**: Introduce Vitest as the primary testing framework for automated application testing and integration checks.
+- **IPC-Based Integration Testing**: Test application workflows through existing IPC interfaces, exercising the same underlying application logic used during normal operation without exposing or exporting main-process internals solely for testing.
+- **Real Subprocess Testing**: Execute the actual bundled subprocesses and binaries during integration tests to catch missing files, broken permissions, startup failures, communication problems, and unexpected exit codes.
+- **Development & Production Parity**: Keep automated tests and user-facing diagnostics as close as possible to the real application environment, avoiding separate mock implementations or test-only application behaviour where practical.
+- **Cross-Platform Validation**: Run relevant tests on both Windows and Linux to identify platform-specific issues before release.
+- **Shared Diagnostic Checks**: Reuse suitable diagnostic checks between automated testing and the Self-Diagnosis feature, allowing improvements to the testing infrastructure to directly benefit users troubleshooting their installations.
+
 ---
 ## 🔭 Long-term Research & Development
 - **Workflow Tools**:
