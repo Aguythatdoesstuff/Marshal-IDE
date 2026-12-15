@@ -20,6 +20,10 @@ This document outlines the planned trajectory for Marshal IDE. Note: Features ma
   - Add a **Delete Non-Breaking Cache** action inside the per-workspace settings in the workspace selection menu.
   - Clear non-essential cached state (such as saved open tab history and generated image caches) while preserving critical workspace configuration files (`config.json`).
 
+### UX & Loading States
+- **Contextual Modal Loading Screens**: Add modal loading overlays across active workflows (such as warming up a workspace on open or recompiling the full project) so you do not have to guess whether it is safe to click something while watching terminal logs, blocking conflicting controls to prevent accidental crashes or broken state without taking over the entire screen.
+- **Unified Loading Screen Styling**: Reuse the main IDE loading screen component with context-specific status text across workflows, and standardize the image importer loading screen to match the main IDE loading screen instead of using a separate importing-images modal.
+
 ---
 ## 🔭 Long-term Research & Development
 - **Workflow Tools**:

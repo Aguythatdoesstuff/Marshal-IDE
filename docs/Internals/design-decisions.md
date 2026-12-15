@@ -395,37 +395,7 @@ The release also plans to move IPC handlers out of the increasingly large `main.
 
 These changes address lifecycle reliability and maintainability without changing the core principle that the main process coordinates the desktop application and its supporting processes.
 
-## 10. Release Roadmap and Known Weaknesses
-
-### Roadmap Context
-
-The sections below document planned work and explain the technical context behind certain upcoming changes. They are not the authoritative or necessarily up-to-date release roadmap. For the latest roadmap, see `About Marshal IDE/Roadmap.md`.
-
-This section exists to preserve additional development context: why certain changes are planned, which architectural weaknesses they address, and why particular improvements matter.
-
-### v1.5.0 — Developer Experience Update
-
-The planned v1.5.0 work includes:
-
-- Built-in DDS image preview.
-- Integrated JPEG/PNG-to-DDS conversion.
-- Compiler-generated output manifests for metadata-driven cleanup.
-- Reliable deletion and renaming cleanup for dynamically named outputs.
-- Updated hardcoded release notes in the What's New modal.
-
-The output-manifest work is particularly significant because it removes the need to maintain duplicated output-naming logic in the deletion handler. Instead, the IDE can use the compiler's record of generated files to determine which outputs belong to each source input, including outputs whose names depend on source content.
-
-### v1.5.1 — Stability and Maintainability
-
-The planned v1.5.1 work includes:
-
-- Fixing watcher/compiler shutdown ordering.
-- Improving process cleanup and session archiving reliability.
-- Moving IPC handlers out of `main.js` to improve modularity.
-
-These items provide technical context for known weaknesses that have become more apparent as Marshal IDE's features and process interactions have grown. Their inclusion here explains the reasoning behind the planned work; consult `About Marshal IDE/Roadmap.md`
-
-## 11. Project Distribution and Licensing
+## 12. Project Distribution and Licensing
 
 Marshal IDE is a closed-source project. Access to repository contribution mechanisms is restricted by the project owner, and pull requests from unauthorized users are not accepted.
 
