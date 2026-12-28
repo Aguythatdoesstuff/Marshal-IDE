@@ -27,7 +27,7 @@
     "fs-extra": "^11.3.3",
     "koffi": "^3.3.8",
     "monaco-editor": "^0.52.0",
-    "open": "^10.2.0",
+    "open": "^11.0.4",
     "rete": "^2.0.6",
     "rete-area-plugin": "^2.3.2",
     "rete-connection-plugin": "^2.0.5",
