@@ -424,6 +424,9 @@ namespace Compiler
                 return;
             }
 
+            // Open if / else if / else chains, innermost on top, at most one per depth
+            var ifChains = new Stack<(int Depth, bool HasElse)>();
+
             for (CurrentLineIndex = 0; CurrentLineIndex < FileLines.Count; CurrentLineIndex++)
             {
                 string line = FileLines[CurrentLineIndex];
@@ -461,9 +464,51 @@ namespace Compiler
                 int currentDepth = spaceCount / 4;
                 string trimmedLine = line.Trim();
 
+                ValidateIfChain(ifChains, trimmedLine, currentDepth, lineNumber, fileName);
+
                 ValidateLineContent(trimmedLine, currentDepth, lineNumber, fileName);
             }
         }
+        // Deeper lines (condition, 'then', body) continue a chain. A shallower line, or any
+        // line at the chain's depth other than 'else if' / 'else', ends it.
+        private void ValidateIfChain(Stack<(int Depth, bool HasElse)> ifChains, string trimmedLine, int currentDepth, int lineNumber, string fileName)
+        {
+            while (ifChains.Count > 0 && ifChains.Peek().Depth > currentDepth)
+            {
+                ifChains.Pop();
+            }
+
+            bool hasChain = ifChains.Count > 0 && ifChains.Peek().Depth == currentDepth;
+
+            if (trimmedLine == "else" || trimmedLine == "else if")
+            {
+                if (!hasChain)
+                {
+                    Errors.Add(new ValidationError(fileName, lineNumber, $"'{trimmedLine}' has no matching 'if' at depth {currentDepth}. It must align with its 'if', with no other statement in between."));
+                }
+                else if (ifChains.Peek().HasElse)
+                {
+                    Errors.Add(new ValidationError(fileName, lineNumber, $"'{trimmedLine}' cannot follow 'else' in the same 'if' chain."));
+                }
+                else if (trimmedLine == "else")
+                {
+                    ifChains.Pop();
+                    ifChains.Push((currentDepth, true));
+                }
+                return;
+            }
+
+            if (hasChain)
+            {
+                ifChains.Pop();
+            }
+
+            if (trimmedLine == "if")
+            {
+                ifChains.Push((currentDepth, false));
+            }
+        }
+
         // If true, this validator allows unquoted ID-style sprites like: sprite button4_gfx
         // Default false; specific child validators may override to enable this.
         protected virtual bool AllowSpriteId => false;
@@ -745,29 +790,29 @@ namespace Compiler
                         {
                             // Quoted GFX_... form required when quotes are present
                             if (remainder.StartsWith("\"") && remainder.EndsWith("\""))
-                {
-                    string inner = remainder.Substring(1, remainder.Length - 2);
-                    // Standard 'sprite' lines no longer strictly require GFX_ prefix; allow either form
-                    if (!IsValidGfxName(inner, false, fileName, lineNumber, ComponentName))
-                    {
-                        Errors.Add(new ValidationError(
-                            fileName,
-                            lineNumber,
-                            $"Invalid quoted sprite name: '{inner}'. Quoted sprite names must either start with 'GFX_' or be a valid id containing only letters, digits or underscores. If a 'GFX_' prefix is present it must be uppercase."
-                        ));
-                    }
+                            {
+                                string inner = remainder.Substring(1, remainder.Length - 2);
+                                // Standard 'sprite' lines no longer strictly require GFX_ prefix; allow either form
+                                if (!IsValidGfxName(inner, false, fileName, lineNumber, ComponentName))
+                                {
+                                    Errors.Add(new ValidationError(
+                                        fileName,
+                                        lineNumber,
+                                        $"Invalid quoted sprite name: '{inner}'. Quoted sprite names must either start with 'GFX_' or be a valid id containing only letters, digits or underscores. If a 'GFX_' prefix is present it must be uppercase."
+                                    ));
+                                }
 
-                    // Ensure nothing exists outside the quoted string (e.g., stray tokens or '=')
-                    string outside = RemoveQuotedContent(remainder);
-                    if (!string.IsNullOrWhiteSpace(outside))
-                    {
-                        Errors.Add(new ValidationError(
-                            fileName,
-                            lineNumber,
-                            "Malformed sprite: unexpected content outside quoted string."
-                        ));
-                    }
-                }
+                                // Ensure nothing exists outside the quoted string (e.g., stray tokens or '=')
+                                string outside = RemoveQuotedContent(remainder);
+                                if (!string.IsNullOrWhiteSpace(outside))
+                                {
+                                    Errors.Add(new ValidationError(
+                                        fileName,
+                                        lineNumber,
+                                        "Malformed sprite: unexpected content outside quoted string."
+                                    ));
+                                }
+                            }
                             else
                             {
                                 // Unquoted form: only allowed when AllowSpriteId is true
@@ -781,19 +826,30 @@ namespace Compiler
                                 }
                                 else
                                 {
-                                // Same rules as ScriptValidator ID: lowercase alphanumeric and underscores
-                                if (!IsValidId(remainder, fileName, lineNumber, ComponentName, DotsAllowed))
-                                {
-                                    // Allow an unquoted GFX_ form in GUI define contexts: GFX_ followed by a lowercase id
-                                    if (!(remainder.StartsWith("GFX_") && IsValidGfxName(remainder, false, fileName, lineNumber, ComponentName)))
+                                    if (remainder.StartsWith("GFX_", StringComparison.Ordinal))
                                     {
-                                        Errors.Add(new ValidationError(
-                                            fileName,
-                                            lineNumber,
-                                            $"Invalid sprite ID: '{remainder}'. IDs must be alphanumeric and may contain underscores, or use a GFX_... name. GFX_ prefix (if used) must be uppercase."
-                                        ));
+                                        // Actual GFX_ asset reference (must follow GFX_ rules; uppercase prefix).
+                                        if (!IsValidGfxName(remainder, true, fileName, lineNumber, ComponentName))
+                                        {
+                                            Errors.Add(new ValidationError(
+                                                fileName,
+                                                lineNumber,
+                                                $"Invalid sprite ID: '{remainder}'. GFX_ sprite names must use an uppercase 'GFX_' prefix and valid identifier characters."
+                                            ));
+                                        }
                                     }
-                                }
+                                    else
+                                    {
+                                        // Dynamic/scripted GUI sprite reference (e.g., define sprite get_random_image_loc).
+                                        if (!IsValidId(remainder, fileName, lineNumber, ComponentName, DotsAllowed))
+                                        {
+                                            Errors.Add(new ValidationError(
+                                                fileName,
+                                                lineNumber,
+                                                $"Invalid sprite ID: '{remainder}'. Expected a valid identifier or a GFX_... sprite name."
+                                            ));
+                                        }
+                                    }
                                 }
                             }
                         }
