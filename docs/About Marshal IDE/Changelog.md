@@ -8,6 +8,9 @@ All notable changes to the Marshal IDE and DSL will be documented in this file.
   - Remove synthetic closing brace (`}`) line injection from `BaseValidator.ValidateFile` preprocessing so closing brace emission is owned by the compiler rather than colliding with validator preprocessing.
   - Handle explicit `}` lines once in `BaseCompiler.WriteAllowedWithConversions` (`ProcessRange`) and keep `openBlocks.Peek() >= depth` auto-closing before writing sibling lines at the same depth so blocks close before subsequent sibling statements (`reset_on_civilwar = no`) without duplicating closing braces.
   - Add warning logs (`COMPILER-WARNING`) for unmatched or unexpected closing brace states and unclosed blocks when exiting a range.
+ - Fixes [Aguythatdoesstuff/Marshal-IDE#14](https://github.com/Aguythatdoesstuff/Marshal-IDE/issues/14): Diagnostic action popover becomes inaccessible near the bottom of the console.
+ - Fixes [Aguythatdoesstuff/Marshal-IDE#15](https://github.com/Aguythatdoesstuff/Marshal-IDE/issues/15): Incorrectly indented `else` statements are accepted by DSL validation.
+ - Fixes [Aguythatdoesstuff/Marshal-IDE#16](https://github.com/Aguythatdoesstuff/Marshal-IDE/issues/16): Improve GitHub issue templates to support IDE-only bugs and feature requests.
 
 ## [v1.5.1] – 2026-11-24 - Stability and Bug Fixes
 ### Code Cleanup & Architecture
