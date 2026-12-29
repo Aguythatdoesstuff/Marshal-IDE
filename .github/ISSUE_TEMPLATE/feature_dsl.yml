@@ -1,0 +1,45 @@
+﻿name: "Feature Request: DSL / Compiler"
+description: "Suggest new Marshal Script syntax, validation rules, or compiler behavior."
+title: "[ENHANCEMENT][DSL] "
+labels: ["enhancement", "dsl"]
+assignees:
+  - Aguythatdoesstuff
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Privacy notice:** Do not include personal information, private paths, or credentials in examples or attachments.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the feature
+      description: What should the DSL or compiler support?
+    validations:
+      required: true
+
+  - type: textarea
+    id: value
+    attributes:
+      label: Why it matters
+      description: What boilerplate, file-switching, or error-prone manual work does this remove?
+    validations:
+      required: true
+
+  - type: textarea
+    id: syntax
+    attributes:
+      label: Proposed DSL Syntax
+      description: Example of how the code should look in Marshal Script.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: logic_flow
+    attributes:
+      label: Expected Compiled Output / Logic Flow
+      description: What should the emitted game files or AST/compiler behavior look like?
+    validations:
+      required: true

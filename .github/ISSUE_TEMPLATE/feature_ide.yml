@@ -1,0 +1,36 @@
+﻿name: "Feature Request: IDE / UI"
+description: "Suggest an editor, console, workspace, import, or workflow improvement."
+title: "[ENHANCEMENT][IDE] "
+labels: ["enhancement", "ide"]
+assignees:
+  - Aguythatdoesstuff
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Privacy notice:** Do not include personal information, private paths, or credentials in mockups or notes.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the feature
+      description: What should the IDE do?
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_ux
+    attributes:
+      label: Expected UX
+      description: Where does it live in the UI, how is it triggered, and how should it behave?
+    validations:
+      required: true
+
+  - type: textarea
+    id: value
+    attributes:
+      label: Why it matters
+      description: What friction or repetitive steps does this eliminate?
+    validations:
+      required: true

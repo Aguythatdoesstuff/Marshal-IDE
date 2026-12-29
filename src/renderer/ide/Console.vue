@@ -64,7 +64,8 @@
 
     <div 
       v-if="contextMenu.visible" 
-      class="fixed z-[1000] rounded border border-marshal-border bg-marshal-sidebar py-1 shadow-lg" 
+      ref="contextMenuElement"
+      class="fixed z-[1000] whitespace-nowrap rounded border border-marshal-border bg-marshal-sidebar py-1 shadow-lg" 
       :style="{ top: `${contextMenu.y}px`, left: `${contextMenu.x}px` }"
       @click.stop
     >
@@ -99,6 +100,7 @@ const props = defineProps({
 const emit = defineEmits(['toggle-minimize', 'clear-logs']);
 
 const consoleOutputElement = ref(null);
+const contextMenuElement = ref(null);
 const localLogs = ref([]);
 const activeTab = ref('console');
 
@@ -153,14 +155,32 @@ const showConsoleMessage = (message, type = 'info-msg') => {
   });
 };
 
+const VIEWPORT_MARGIN = 0;
+
+// Keeps the popover fully on screen: opens above/left of the cursor when there is no room below/right
+const positionContextMenu = (clickX, clickY) => {
+  const menu = contextMenuElement.value;
+  if (!menu) return;
+
+  const { offsetWidth: width, offsetHeight: height } = menu;
+  const fitsRight = clickX + width <= window.innerWidth - VIEWPORT_MARGIN;
+  const fitsBelow = clickY + height <= window.innerHeight - VIEWPORT_MARGIN;
+
+  contextMenu.value.x = Math.max(VIEWPORT_MARGIN, fitsRight ? clickX : clickX - width);
+  contextMenu.value.y = Math.max(VIEWPORT_MARGIN, fitsBelow ? clickY : clickY - height);
+};
+
 const handleLogClick = (event, log) => {
   if (log.type === 'compiler-error' || log.type === 'compiler-warning') {
+    const { clientX, clientY } = event;
     contextMenu.value = {
       visible: true,
-      x: event.clientX,
-      y: event.clientY,
+      x: clientX,
+      y: clientY,
       targetLog: log
     };
+    // The menu has to be rendered before its size can be measured
+    nextTick(() => positionContextMenu(clientX, clientY));
   } else {
     closeContextMenu();
   }
@@ -170,6 +190,33 @@ const closeContextMenu = () => {
   contextMenu.value.visible = false;
   contextMenu.value.targetLog = null;
 };
+
+// Capture phase, so a stopPropagation() elsewhere in the app can't swallow these events
+const handleOutsidePointerDown = (event) => {
+  // Presses inside the menu must get through to goToError / copyError
+  if (contextMenuElement.value?.contains(event.target)) return;
+  closeContextMenu();
+};
+
+const handleEscapeKey = (event) => {
+  if (event.key === 'Escape') closeContextMenu();
+};
+
+const addDismissListeners = () => {
+  document.addEventListener('pointerdown', handleOutsidePointerDown, true);
+  window.addEventListener('keydown', handleEscapeKey, true);
+};
+
+const removeDismissListeners = () => {
+  document.removeEventListener('pointerdown', handleOutsidePointerDown, true);
+  window.removeEventListener('keydown', handleEscapeKey, true);
+};
+
+// Global listeners only exist while the menu is open
+watch(() => contextMenu.value.visible, (visible) => {
+  if (visible) addDismissListeners();
+  else removeDismissListeners();
+});
 
 const goToError = () => {
   if (contextMenu.value.targetLog) {
@@ -325,8 +372,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  removeDismissListeners();
   window.removeEventListener('marshal-runtime-log', handleGlobalStreamEvent);
   if (window.MarshalConsole) delete window.MarshalConsole;
 });
 </script>
-

@@ -1,0 +1,69 @@
+﻿name: "Bug Report: IDE / UI"
+description: "Report a UI, console, editor, workspace management, import, or navigation bug."
+title: "[BUG][IDE] "
+labels: ["bug", "ide"]
+assignees:
+  - Aguythatdoesstuff
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Privacy notice:** Do not post personal information, tokens, or credentials. Session logs and exports can include local paths (such as your Windows username) and project names.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: IDE Area
+      options:
+        - Console / Errors & Warnings panel
+        - Code editor / diagnostics popover
+        - Workspace manager / Export & Import
+        - File navigation / project tree
+        - Image converter / asset handling
+        - Other UI / layout
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: What happened vs. what was supposed to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What did you click, open, or resize before the bug appeared?
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Session Logs (Optional)
+      description: |
+        Not required for purely visual issues. If relevant, click **Logs** in the IDE to open the session log folder and paste the relevant lines.
+      render: log
+    validations:
+      required: false
+
+  - type: textarea
+    id: workspace
+    attributes:
+      label: Workspace Export (.MarshalIDE) (Optional)
+      description: |
+        Only if needed to reproduce a project-specific UI/import issue. Export via **Settings -> Export** (`.MarshalIDE`, renamed `.zip`) or reference `AppData\Roaming\Marshal IDE\workspaces\<game>\<ProjectName>`.
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Screenshots or screen recordings of the layout/UI issue.
+    validations:
+      required: false
