@@ -2,7 +2,7 @@
 
 All notable changes to the Marshal IDE and DSL will be documented in this file.
 
-## [v1.5.2] – ? - Stability and Bug Fixes
+## [v1.5.2] – 2026-12-30 - Stability and Bug Fixes
 ### Bug Fixes & Stability
 - **Closing Brace Injection & Emission Fixes (`BaseValidator.ValidateFile`, `BaseCompiler.WriteAllowedWithConversions`)**:
   - Remove synthetic closing brace (`}`) line injection from `BaseValidator.ValidateFile` preprocessing so closing brace emission is owned by the compiler rather than colliding with validator preprocessing.
