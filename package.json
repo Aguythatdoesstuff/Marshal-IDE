@@ -36,7 +36,7 @@
     "@vitejs/plugin-vue": "^6.0.7",
     "dependabot-config-sync": "^0.2.0",
     "electron": "^39.0.0",
-    "electron-builder": "^24.0.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^2.0.0",
     "generate-license-file": "^4.1.1",
     "vite": "^5.4.21",
